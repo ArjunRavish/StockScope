@@ -77,3 +77,6 @@ logs/
 # Cache
 .cache/
 __pycache__/
+
+# Regime model output
+regime_edges.db

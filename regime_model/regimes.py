@@ -8,119 +8,77 @@ import yfinance as yf
 from hmmlearn.hmm import GaussianHMM
 
 
-def detect_market_regimes(period: str = "3y") -> pd.DataFrame:
+def label_regimes(vix_close: pd.Series) -> pd.DataFrame:
     """
-    Detect market regimes using ^VIX and a 2-state Gaussian HMM.
-    Higher-average-VIX state is labeled 'Raining', lower-average-VIX state is 'Sunny'.
-    Returns dataframe with index aligned to dates and columns: Close, Regime.
+    Fit a 2-state Gaussian HMM to daily VIX closes and label each day.
+    The state with the higher average VIX is 'Raining', the other is 'Sunny'.
+
+    Labels use the whole series at once, so they describe past conditions.
+    They are not real-time signals and should not be used in a backtest as is.
     """
-    try:
-        vix_hist = yf.Ticker("^VIX").history(period=period)
-        if vix_hist.empty or "Close" not in vix_hist.columns:
-            return pd.DataFrame(columns=["Close", "Regime"])
-
-        vix = vix_hist[["Close"]].dropna().copy()
-
-        if vix.index.tz is not None:
-            vix.index = vix.index.tz_localize(None)
-
-        observations = vix["Close"].values.reshape(-1, 1)
-
-        if len(observations) < 30:
-            return pd.DataFrame(columns=["Close", "Regime"], index=vix.index)
-
-        hmm = GaussianHMM(
-            n_components=2,
-            covariance_type="full",
-            n_iter=200,
-            random_state=42
-        )
-        hmm.fit(observations)
-        hidden_states = hmm.predict(observations)
-
-        vix["state"] = hidden_states
-        state_means = vix.groupby("state")["Close"].mean().to_dict()
-
-        raining_state = max(state_means, key=state_means.get)
-        vix["Regime"] = np.where(vix["state"] == raining_state, "Raining", "Sunny")
-
-        return vix[["Close", "Regime"]]
-    except Exception:
+    vix = vix_close.dropna().rename("Close").to_frame()
+    if len(vix) < 30:
         return pd.DataFrame(columns=["Close", "Regime"])
 
+    if vix.index.tz is not None:
+        vix.index = vix.index.tz_localize(None)
 
-def compute_best_lag(lead_series: pd.Series, lag_series: pd.Series, max_lag: int = 5) -> Tuple[int, float]:
-    """
-    Compute best lag where lead_series shifted by lag best correlates with lag_series.
-    Returns (best_lag, abs_correlation).
-    """
-    best_lag = 1
-    max_corr = -1.0
+    observations = vix["Close"].to_numpy().reshape(-1, 1)
+    hmm = GaussianHMM(n_components=2, covariance_type="full", n_iter=200, random_state=42)
+    states = hmm.fit(observations).predict(observations)
 
-    for lag_days in range(1, max_lag + 1):
-        corr = lag_series.corr(lead_series.shift(lag_days))
-        if corr is not None and not pd.isna(corr) and abs(corr) > max_corr:
-            max_corr = abs(corr)
-            best_lag = lag_days
+    raining_state = vix["Close"].groupby(states).mean().idxmax()
+    vix["Regime"] = np.where(states == raining_state, "Raining", "Sunny")
+    return vix
 
-    if max_corr < 0:
-        max_corr = 0.0
 
-    return best_lag, max_corr
+def detect_market_regimes(period: str = "3y") -> pd.DataFrame:
+    """Download ^VIX closes and label each day 'Sunny' or 'Raining'."""
+    vix_hist = yf.Ticker("^VIX").history(period=period)
+    if vix_hist.empty or "Close" not in vix_hist.columns:
+        return pd.DataFrame(columns=["Close", "Regime"])
+    return label_regimes(vix_hist["Close"])
+
+
+def _best_lag(lagged: pd.DataFrame, target: pd.Series) -> int:
+    """Return the lag whose column has the strongest absolute correlation with target."""
+    corr = lagged.corrwith(target).abs()
+    return 1 if corr.isna().all() else int(corr.idxmax())
 
 
 def compute_regime_specific_lags(
     target_returns: pd.Series,
     peer_returns: pd.Series,
     regimes: pd.DataFrame,
-    max_lag: int = 5
+    max_lag: int = 5,
+    min_days: int = 10,
 ) -> Tuple[int, int]:
     """
     Compute separate best lags for Sunny and Raining regimes.
     Returns (sunny_lag_time, raining_lag_time).
+
+    Lags are taken on the full trading calendar before splitting by regime, so
+    a 1-day lag always means the previous trading day, even when that day was
+    in the other regime. A regime with fewer than min_days uses the overall lag.
     """
+    prices = pd.concat(
+        [target_returns.rename("target"), peer_returns.rename("peer")], axis=1
+    ).sort_index()
+    lagged = pd.DataFrame(
+        {lag: prices["peer"].shift(lag) for lag in range(1, max_lag + 1)}
+    )
+    overall = _best_lag(lagged, prices["target"])
     if regimes.empty or "Regime" not in regimes.columns:
-        default_lag, _ = compute_best_lag(peer_returns, target_returns, max_lag=max_lag)
-        return default_lag, default_lag
+        return overall, overall
 
-    combined = pd.concat(
-        [
-            target_returns.rename("target"),
-            peer_returns.rename("peer"),
-            regimes["Regime"].rename("Regime"),
-        ],
-        axis=1
-    ).dropna()
+    labels = regimes["Regime"].reindex(prices.index)
+    usable = prices["target"].notna() & lagged.notna().all(axis=1)
 
-    if combined.empty:
-        default_lag, _ = compute_best_lag(peer_returns, target_returns, max_lag=max_lag)
-        return default_lag, default_lag
-
-    sunny_slice = combined[combined["Regime"] == "Sunny"]
-    raining_slice = combined[combined["Regime"] == "Raining"]
-
-    sunny_lag_time = None
-    raining_lag_time = None
-
-    if len(sunny_slice) >= 10:
-        sunny_lag_time, _ = compute_best_lag(
-            sunny_slice["peer"],
-            sunny_slice["target"],
-            max_lag=max_lag
-        )
-
-    if len(raining_slice) >= 10:
-        raining_lag_time, _ = compute_best_lag(
-            raining_slice["peer"],
-            raining_slice["target"],
-            max_lag=max_lag
-        )
-
-    fallback_lag, _ = compute_best_lag(peer_returns, target_returns, max_lag=max_lag)
-
-    if sunny_lag_time is None:
-        sunny_lag_time = fallback_lag
-    if raining_lag_time is None:
-        raining_lag_time = fallback_lag
-
-    return sunny_lag_time, raining_lag_time
+    lags = []
+    for regime in ("Sunny", "Raining"):
+        days = usable & (labels == regime)
+        if days.sum() >= min_days:
+            lags.append(_best_lag(lagged[days], prices.loc[days, "target"]))
+        else:
+            lags.append(overall)
+    return lags[0], lags[1]

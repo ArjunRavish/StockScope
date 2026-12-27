@@ -14,17 +14,35 @@ I worked on the regime model with Naisha and Tim as part of the ML & Algorithms 
 - Calculating separate lead–lag estimates for each regime.
 - Adding the `MLPropagationEdge` SQLAlchemy model and the `hmmlearn` dependency to support this work.
 
-This work was done in an earlier development version built with FastAPI, SQLAlchemy, and SQLite. The project continued after my involvement, so the code here is a different version and does not include the regime model.
+This work came from an earlier version built with FastAPI, SQLAlchemy, and SQLite, and the project continued after my involvement. I later added the regime code to this copy in [`regime_model/`](regime_model/) and adapted it to run on the current lead–lag engine's data.
 
 StockScope is a collaborative Purdue Momentum project. This portfolio copy is published with the team's permission and retains the original commit history and team attribution.
+
+## Regime Model
+
+The model labels each trading day by VIX level, then finds the lag from 1 to 5 days at which one stock's returns best line up with another's, separately for calm and volatile days.
+
+On VIX data from March 2023 to March 2026, it labeled 558 days as Sunny (average VIX 15.2) and 216 as Raining (average VIX 21.9). It then estimated lags in each regime for the 102 stock pairs saved in `leadlag.db`.
+
+To run it and its tests from the repository root:
+
+```bash
+pip install -r regime_model/requirements.txt pytest
+python -m regime_model.run
+python -m pytest regime_model/tests
+```
+
+**Limitations:** The saved prices cover about six months, so each lag rests on roughly 60 days per regime and should be read as exploratory. Regimes are labeled using the full VIX history, so they describe past conditions and are not trading signals.
 
 ## Project Structure
 
 ```
 StockScope/
-├── frontend/          # React.js dashboard
-├── backend/          # Flask API server
-├── nlp/             # Natural Language Processing
+├── frontend/        # React dashboard
+├── backend/         # Flask API server
+├── nlp/             # News sentiment and summaries
+├── regime_model/    # Market regimes and regime-specific lags
+├── main.py          # Lead–lag engine
 └── docs/            # Documentation
 ```
 
@@ -46,6 +64,6 @@ StockScope/
 - **Tech Stack**: Python, PyTorch, Transformers (FinBERT), Gemini
 
 ### ML & Algorithms Team (Lead–Lag Engine)
-- **Primary Files**: `main.py`, `stats_engine.py`, `rules.py`, `db.py`, `seed_db.py`
-- **Key Components**: Granger Causality Tests, Sector Pair Rules, S&P 500 Price Loading
-- **Tech Stack**: Python, pandas, statsmodels, PostgreSQL
+- **Primary Files**: `main.py`, `stats_engine.py`, `rules.py`, `db.py`, `seed_db.py`, `regime_model/`
+- **Key Components**: Granger Causality Tests, Sector Pair Rules, Market Regime Detection
+- **Tech Stack**: Python, pandas, statsmodels, hmmlearn, SQLAlchemy, PostgreSQL, SQLite
