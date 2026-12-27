@@ -1,6 +1,9 @@
 # StockScope - AI-Powered Stock Analysis Dashboard
 
 A comprehensive stock analysis platform that combines real-time market data, technical indicators, sentiment analysis, and AI-generated investment summaries.
+
+> **About this repository:** This is my portfolio copy of a private, ongoing Purdue Momentum team project, also called UpTick. I contributed in Spring 2026 and have since left the team. I copied the existing work here in November 2026, and the original commit history, dates, and authors are kept.
+
 ## My Contributions — Spring 2026
 
 **Arjun Ravishankar | ML & Algorithms Analyst, Momentum at Purdue**
