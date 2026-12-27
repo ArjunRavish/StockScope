@@ -8,19 +8,20 @@ A comprehensive stock analysis platform that combines real-time market data, tec
 
 **Arjun Ravishankar | ML & Algorithms Analyst, Momentum at Purdue**
 
-My work focused on analyzing how relationships between stocks change across market conditions:
+I worked on the regime model with Naisha and Tim as part of the ML & Algorithms team, looking at how relationships between stocks change across market conditions. My contributions included:
 
-- Implemented a two-state Hidden Markov Model using VIX data to identify calmer (“Sunny”) and higher-volatility (“Raining”) market regimes.
-- Developed separate lead–lag outputs for each regime.
-- Added the `MLPropagationEdge` data model and the `hmmlearn` dependency to support this work.
+- Implementing a two-state Gaussian Hidden Markov Model on three years of VIX data to classify the market as low-volatility ("Sunny") or high-volatility ("Raining").
+- Calculating separate lead–lag estimates for each regime.
+- Adding the `MLPropagationEdge` SQLAlchemy model and the `hmmlearn` dependency to support this work.
 
-This section describes my Spring 2026 contributions. The team continued development afterward; these implementations have not been located in this repository's current code or available history.
+This work was done in an earlier development version built with FastAPI, SQLAlchemy, and SQLite. The project continued after my involvement, so the code here is a different version and does not include the regime model.
 
-StockScope is a collaborative Purdue Momentum project. This portfolio copy is published with permission and retains the original commit history and team attribution.
+StockScope is a collaborative Purdue Momentum project. This portfolio copy is published with the team's permission and retains the original commit history and team attribution.
+
 ## Project Structure
 
 ```
-StockScope_Skel/
+StockScope/
 ├── frontend/          # React.js dashboard
 ├── backend/          # Flask API server
 ├── nlp/             # Natural Language Processing
@@ -32,16 +33,19 @@ StockScope_Skel/
 ### Frontend Team (React.js)
 - **Primary Files**: `frontend/src/`
 - **Key Components**: Dashboard, Charts, Search, UI Components
-- **Tech Stack**: React, Plotly.js, Axios
+- **Tech Stack**: React, TypeScript, Plotly.js, Axios
 
 ### Backend Team (Flask API)
 - **Primary Files**: `backend/app/`
-- **Key Components**: API Routes, Data Services, Caching
-- **Tech Stack**: Flask, SQLAlchemy, Redis, External APIs
+- **Key Components**: API Routes, Technical Indicators, Caching
+- **Tech Stack**: Flask, pandas, yfinance, Alpha Vantage
 
 ### NLP Team (Machine Learning)
 - **Primary Files**: `nlp/`
-- **Key Components**: Sentiment Analysis, Text Summarization, Model Training
-- **Tech Stack**: Python, scikit-learn, transformers, pandas
+- **Key Components**: Sentiment Analysis, Text Summarization
+- **Tech Stack**: Python, PyTorch, Transformers (FinBERT), Gemini
 
----
+### ML & Algorithms Team (Lead–Lag Engine)
+- **Primary Files**: `main.py`, `stats_engine.py`, `rules.py`, `db.py`, `seed_db.py`
+- **Key Components**: Granger Causality Tests, Sector Pair Rules, S&P 500 Price Loading
+- **Tech Stack**: Python, pandas, statsmodels, PostgreSQL
