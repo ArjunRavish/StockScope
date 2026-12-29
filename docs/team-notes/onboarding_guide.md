@@ -72,10 +72,10 @@ We have identified four key areas where your expertise is needed immediately:
 ---
 
 ## 📂 Key Documentation
-- [README.md](file:///Users/rishabh/Github/StockScope/README.md): Project overview and tech stack.
-- [Database Plan](file:///Users/rishabh/Github/StockScope/docs/database_plan.md): Deep dive into our Postgres/Redis schema.
-- [Model Accuracy Report](file:///Users/rishabh/Github/StockScope/model_accuracy_report.md): Detailed metrics on our NLP performance.
-- [Sprint Schedule](file:///Users/rishabh/Github/StockScope/sprint_schedule.md): Week-by-week task breakdown.
+- [README.md](../../README.md): Project overview and tech stack.
+- [Database Plan](database_plan.md): Deep dive into our Postgres/Redis schema.
+- [Model Accuracy Report](model_accuracy_report.md): Detailed metrics on our NLP performance.
+- [Sprint Schedule](sprint_schedule.md): Week-by-week task breakdown.
 
 ---
 

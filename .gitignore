@@ -80,3 +80,9 @@ __pycache__/
 
 # Regime model output
 regime_edges.db
+
+# Files the nlp scripts write
+/*_sentiments/
+/nlp/*_sentiments/
+/nlp_summarizer_*.json
+/nlp/nlp_summarizer_*.json

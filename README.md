@@ -1,10 +1,16 @@
-# StockScope - AI-Powered Stock Analysis Dashboard
+# StockScope
 
-A comprehensive stock analysis platform that combines real-time market data, technical indicators, sentiment analysis, and AI-generated investment summaries.
+[![CI](https://github.com/ArjunRavish/StockScope/actions/workflows/ci.yml/badge.svg)](https://github.com/ArjunRavish/StockScope/actions/workflows/ci.yml)
 
-> **About this repository:** This is my portfolio copy of a private, ongoing Purdue Momentum team project, also called UpTick. I contributed in Spring 2026 and have since left the team. I copied the existing work here in November 2026, and the original commit history, dates, and authors are kept.
+A stock analysis dashboard with price charts, technical indicators and news sentiment, plus an engine that looks for stocks whose moves tend to come before another stock's.
 
-## My Contributions — Spring 2026
+![Charts page showing Apple with its moving averages](docs/charts.png)
+
+*Apple with 12- and 26-day moving averages, using the prices saved in `leadlag.db` (November 2025 to March 2026).*
+
+> **About this repository:** This is my portfolio copy of a private, ongoing Purdue Momentum team project, also called UpTick. I contributed in Spring 2026 and have since left the team. I copied the existing work here in November 2026, and the original commit history, dates, and authors are kept. This copy has since gained the regime model, bug fixes, automated tests and new documentation.
+
+## My contributions, Spring 2026
 
 **Arjun Ravishankar | ML & Algorithms Analyst, Momentum at Purdue**
 
@@ -18,7 +24,7 @@ This work came from an earlier version built with FastAPI, SQLAlchemy, and SQLit
 
 StockScope is a collaborative Purdue Momentum project. This portfolio copy is published with the team's permission and retains the original commit history and team attribution.
 
-## Regime Model
+## Regime model
 
 The model labels each trading day by VIX level, then finds the lag from 1 to 5 days at which one stock's returns best line up with another's, separately for calm and volatile days.
 
@@ -34,36 +40,53 @@ python -m pytest regime_model/tests
 
 **Limitations:** The saved prices cover about six months, so each lag rests on roughly 60 days per regime and should be read as exploratory. Regimes are labeled using the full VIX history, so they describe past conditions and are not trading signals.
 
-## Project Structure
+## How it works
 
+```mermaid
+flowchart LR
+    AV[Alpha Vantage<br>daily prices] --> API[Flask API]
+    YN[Yahoo Finance<br>headlines] --> FB[FinBERT<br>sentiment] --> API
+    FB --> GM[Gemini<br>written summary] --> API
+    API --> UI[React dashboard]
+    YP[Yahoo Finance<br>S&P 500 prices] --> PG[(PostgreSQL)] --> LL[Lead–lag engine<br>Granger tests]
+    LL --> SNAP[(leadlag.db<br>saved snapshot)] --> RM[Regime model<br>HMM on VIX]
 ```
-StockScope/
-├── frontend/        # React dashboard
-├── backend/         # Flask API server
-├── nlp/             # News sentiment and summaries
-├── regime_model/    # Market regimes and regime-specific lags
-├── main.py          # Lead–lag engine
-└── docs/            # Documentation
+
+| Folder | What it does | Built with |
+|---|---|---|
+| `frontend/` | Dashboard, charts and ticker pages | React, TypeScript, Recharts |
+| `backend/` | API, indicators (MACD, RSI, Bollinger Bands), caching | Flask, pandas |
+| `nlp/` | Headline sentiment and written summaries | FinBERT, PyTorch, Gemini |
+| `main.py`, `stats_engine.py`, `rules.py`, `db.py`, `seed_db.py` | Lead–lag engine | statsmodels, PostgreSQL |
+| `regime_model/` | Market regimes and lags for each regime | hmmlearn, SQLAlchemy |
+
+The lead–lag engine and regime model run from the command line. The dashboard does not show their results.
+
+## Run it
+
+**Dashboard.** You need Python 3.11 or later, Node 20 or later, and a free [Alpha Vantage key](https://www.alphavantage.co/support/#api-key). A Gemini key is optional and turns on the written summaries.
+
+```bash
+pip install -r backend/requirements.txt -r nlp/requirements.txt
+printf 'ALPHA_VANTAGE_API_KEY=your_key\nGEMINI_API_KEY=your_key\n' > backend/.env
+python backend/app.py                       # http://localhost:5000
+
+cd frontend && npm ci && npm start          # in a second terminal, http://localhost:3000
 ```
 
-## Team Assignments
+**Lead–lag engine.** `docker compose up -d` starts PostgreSQL. Then run `pip install -r requirements.txt`, `python seed_db.py` and `python main.py`.
 
-### Frontend Team (React.js)
-- **Primary Files**: `frontend/src/`
-- **Key Components**: Dashboard, Charts, Search, UI Components
-- **Tech Stack**: React, TypeScript, Plotly.js, Axios
+**Tests.** `cd backend && python -m pytest` for the API, and the command above for the regime model. Both run on every push, along with the frontend build.
 
-### Backend Team (Flask API)
-- **Primary Files**: `backend/app/`
-- **Key Components**: API Routes, Technical Indicators, Caching
-- **Tech Stack**: Flask, pandas, yfinance, Alpha Vantage
+More detail: [setup guide](docs/QUICKSTART.md) · [API reference](docs/api.md) · [the team's planning notes](docs/team-notes/)
 
-### NLP Team (Machine Learning)
-- **Primary Files**: `nlp/`
-- **Key Components**: Sentiment Analysis, Text Summarization
-- **Tech Stack**: Python, PyTorch, Transformers (FinBERT), Gemini
+## Limits
 
-### ML & Algorithms Team (Lead–Lag Engine)
-- **Primary Files**: `main.py`, `stats_engine.py`, `rules.py`, `db.py`, `seed_db.py`, `regime_model/`
-- **Key Components**: Granger Causality Tests, Sector Pair Rules, Market Regime Detection
-- **Tech Stack**: Python, pandas, statsmodels, hmmlearn, SQLAlchemy, PostgreSQL, SQLite
+- The engine tests up to 2,500 stock pairs, takes the best of five lags for each, and keeps those with p ≤ 0.01. That many tests could produce about as many matches by chance as the 102 it saved, so they are leads to check, not findings.
+- Company fundamentals in the API are sample values for three tickers.
+- When a data source is unavailable, the dashboard shows sample data labeled "Using demo data".
+- The free Alpha Vantage plan has a low daily request limit.
+
+## Team
+
+Built by the Purdue Momentum frontend, backend, NLP, and ML & Algorithms teams. The [commit history](https://github.com/ArjunRavish/StockScope/commits/main) shows who wrote what.

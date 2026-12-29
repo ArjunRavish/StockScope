@@ -6,8 +6,8 @@ Get StockScope up and running in minutes!
 
 Before you begin, ensure you have the following installed:
 
-- **Python 3.13+** ([Download](https://www.python.org/downloads/))
-- **Node.js 16+** and npm ([Download](https://nodejs.org/))
+- **Python 3.11+** ([Download](https://www.python.org/downloads/))
+- **Node.js 20+** and npm ([Download](https://nodejs.org/))
 - **Git** ([Download](https://git-scm.com/))
 
 ## Quick Start
@@ -15,7 +15,7 @@ Before you begin, ensure you have the following installed:
 ### 1. Clone the Repository
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/ArjunRavish/StockScope.git
 cd StockScope
 ```
 
@@ -30,10 +30,10 @@ python3 -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
 
 # Install dependencies
-pip install -r requirements.txt
+pip install -r requirements.txt -r ../nlp/requirements.txt
 
-#Create a .env file in the backend directory and add the following
-ALPHA_VANTAGE_API_KEY=your_api_key_here
+# Save your keys. The Gemini key is optional and turns on written summaries.
+printf 'ALPHA_VANTAGE_API_KEY=your_key\nGEMINI_API_KEY=your_key\n' > .env
 
 # Start the Flask server
 python app.py
@@ -70,7 +70,7 @@ Expected response:
 
 ```json
 {
-  "message": "Hello from StockScope API!",
+  "message": "Hello StockScope",
   "status": "success"
 }
 ```
@@ -81,7 +81,7 @@ Expected response:
 - You should see the Dashboard with stock information
 - Try searching for a ticker (e.g., AAPL, TSLA) in the navbar
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 StockScope/
@@ -95,7 +95,8 @@ StockScope/
 │   ├── public/       # Static files
 │   └── node_modules/ # Node dependencies
 ├── nlp/              # NLP sentiment analysis
-│   ├── sentiment.py  # Sentiment analyzer
+│   ├── summarizer.py # FinBERT sentiment and Gemini summaries, used by the API
+│   ├── sentiment.py  # Saves FinBERT sentiment to JSON files
 │   └── preprocessing.py
 └── docs/             # Documentation
 ```
@@ -125,7 +126,7 @@ Add or modify stocks in `backend/data/watchlist.json`:
 ]
 ```
 
-## Key Features (what should be the case)
+## Key Features
 
 - **Dashboard:** Overview of your watchlist stocks with real-time data
 - **Stock Search:** Search any ticker symbol in the navbar
@@ -137,13 +138,13 @@ Add or modify stocks in `backend/data/watchlist.json`:
 
 ### Backend won't start
 
-- Check Python version: `python --version` (should be 3.13+)
+- Check Python version: `python --version` (should be 3.11 or later)
 - Ensure virtual environment is activated
 - Try reinstalling dependencies: `pip install -r requirements.txt --force-reinstall`
 
 ### Frontend won't start
 
-- Check Node version: `node --version` (should be 16+)
+- Check Node version: `node --version` (should be 20 or later)
 - Delete `node_modules` and `package-lock.json`, then run `npm install` again
 - Check if port 3000 is already in use
 
@@ -154,22 +155,13 @@ Add or modify stocks in `backend/data/watchlist.json`:
 
 ### Stock data not loading
 
-- Check that Alpha Vantage API key is configured (if required)
+- Check that Alpha Vantage API key is configured 
 - Verify watchlist.json exists and has valid data
 - Check backend logs for errors
 
 ## Data Caching
 
-- **Stock List:** Cached for 1 minute
-- **Chart Data:** Cached for 1 minute
-- **Sentiment:** Cached for 1 minute
-- **News:** Cached for 1 minute
+- **Prices:** 5 minutes
+- **News, sentiment and summaries:** 45 minutes
 
-## Additional Resources
-
-## News
-
-- **Current Error:** Currently the news does not properly load, and it should be fixed by the
-  backend team.
-
-- **API Documentation:** `docs/api_contract.md`
+See the [API reference](api.md) for every endpoint.

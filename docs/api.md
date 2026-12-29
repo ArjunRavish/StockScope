@@ -1,14 +1,12 @@
-# StockScope Backend API Specification
+# StockScope API
 
-**Frontend Team Contact**: Anthony Dierkes
-**Last Updated**: October 16, 2025  
-**Base URL**: `http://localhost:8000/api` (for dev env)
+**Base URL**: `http://localhost:5000` in development
 
 ---
 
 ## Overview
 
-This document specifies the API endpoints and data formats required by the frontend application. All responses must follow the structure defined below.
+These are the main endpoints the dashboard uses. The routes are defined in `backend/app/routes/`.
 
 ### General Response Format
 
@@ -42,14 +40,14 @@ Get the list of stocks for the user's watchlist/portfolio.
       "ticker": "AAPL",
       "name": "Apple Inc.",
       "price": 178.25,
-      "change": 2.45,
+      "change": 1.39,
       "status": "active"
     },
     {
       "ticker": "TSLA",
       "name": "Tesla Inc.",
       "price": 242.8,
-      "change": -1.23,
+      "change": -0.5,
       "status": "active"
     }
   ]
@@ -63,7 +61,7 @@ Get the list of stocks for the user's watchlist/portfolio.
 | `ticker` | string | ✅ Yes   | Stock ticker symbol (e.g., "AAPL")  |
 | `name`   | string | ✅ Yes   | Company name                        |
 | `price`  | number | ✅ Yes   | Current stock price                 |
-| `change` | number | ✅ Yes   | Price change (positive or negative) |
+| `change` | number | ✅ Yes   | Daily change in percent             |
 | `status` | string | ✅ Yes   | Stock status (e.g., "active")       |
 
 ---
@@ -244,7 +242,7 @@ When an error occurs, return:
 
 ---
 
-##Quick Reference
+## Quick Reference
 
 | Endpoint                     | Method | Description            |
 | ---------------------------- | ------ | ---------------------- |
@@ -262,8 +260,3 @@ When an error occurs, return:
 - **Timestamps**: Use ISO 8601 format (e.g., `2024-10-16T10:30:00Z`)
 - **Decimals**: Return numbers with appropriate precision (e.g., prices to 2 decimals)
 
----
-
-## Questions?
-
-If you have questions or need clarification on any endpoint, please reach out to Anthony Dierkes.
