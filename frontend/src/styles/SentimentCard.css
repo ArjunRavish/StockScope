@@ -120,7 +120,7 @@
     text-underline-offset: var(--spacing-xs);
   }
 
-  // Have to play with spacing once all elements are in place
+  /* Spacing on small screens */
   @media (max-width: 768px) {
     .sentiment-card {
         width: 50%;

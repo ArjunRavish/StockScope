@@ -16,7 +16,7 @@ def get_char_data(ticker):
         if not data:
             return jsonify({"status": "error", "data": [], "message": f"No data found for {ticker}"}), 404
         chart_data = []
-        for date_str, values in data.items():
+        for date_str, values in sorted(data.items()):  # ISO dates sort oldest first
             chart_data.append({
                 "date": datetime.strptime(date_str, "%Y-%m-%d").strftime("%b %d"),
                 #%Y-%m-%d: 2025 - 10 - 17 (string parse time)
@@ -29,9 +29,6 @@ def get_char_data(ticker):
                 "close": round(float(values["4. close"]), 2),
                 "volume": int(values["5. volume"])
             })
-        chart_data = sorted(chart_data, key=lambda x: datetime.strptime(x["date"], "%b %d"))
-        #sort by time unformatted with year => good for time with multiple years
-
         return jsonify({"status": "success", "data": chart_data}), 200
     
     except Exception as e:

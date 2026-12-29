@@ -1,9 +1,3 @@
-import sys
-import os
-
-# Add the parent directory (StockScope) to sys.path
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../..")))
-
 from flask import Blueprint, jsonify
 from ..summary_data import fetch_summary
 

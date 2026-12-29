@@ -1,4 +1,6 @@
 import time
+from datetime import datetime, timezone
+from functools import lru_cache
 from app.fetchers import get_price_data
 from nlp.summarizer import SentimentAnalyzer, MarketDataFetcher, GeminiSummarizer
 import os
@@ -6,10 +8,14 @@ import os
 _CACHE = {}
 PRICE_CACHE_TTL = 300
 NON_PRICE_CACHE_TTL = 2700
-# Preload Models
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 summarizer = GeminiSummarizer(GEMINI_API_KEY) if GEMINI_API_KEY else None
-sentiment_engine = SentimentAnalyzer()
+
+
+@lru_cache(maxsize=1)
+def get_sentiment_engine():
+    """Load FinBERT once, the first time it is needed."""
+    return SentimentAnalyzer()
 
 def fetch_price_history(ticker):
     key = f"price_{ticker}"
@@ -52,12 +58,15 @@ def fetch_news_sentiment(ticker):
         return _CACHE[key]["data"]
 
     try:
-        data = sentiment_engine.analyze_sentiment(ticker)
+        data = get_sentiment_engine().analyze_sentiment(ticker)
+        if "error" in data:
+            return data  # not cached, so the next request tries again
+        data["lastUpdated"] = datetime.now(timezone.utc).isoformat()
         _CACHE[key] = {"ts": now, "data": data}
         return data
     except Exception as e:
         print(f"Error fetching news sentiment: {e}")
-        return []
+        return {"error": str(e)}
     
 def fetch_news_summary(ticker): 
     key = f"news_sum_{ticker}"

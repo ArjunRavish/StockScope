@@ -1,85 +1,134 @@
-# nlp/sentiment.py
-
-import random
+import yfinance as yf
+from transformers import AutoTokenizer, AutoModelForSequenceClassification
+import torch
 from datetime import datetime, timezone
+import numpy as np
+import json
+import os
+
+MODEL_NAME = "ProsusAI/finbert"
 
 class SentimentAnalyzer:
-    def analyze_sentiment(ticker: str) -> dict:
-        """
-        Dummy sentiment analysis function.
-        Currently returns equal distribution for positive, neutral, and negative.
-
-        """
+    
+    def __init__(self):
+        
         try:
-            # validate ticket
-            if not ticker:
-                raise ValueError("Ticker cannot be empty")
+            self.tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+            self.model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, use_safetensors = True)
+            print("FinBERT model and tokenizer loaded successfully.")
+        except Exception as e:
+            print(f"Error loading model: {e}")
+            self.tokenizer = None
+            self.model = None
 
-            # A more flexible check: ensures it's uppercase and has no lowercase
-            if not ticker.isupper():
+    def analyze_sentiment(self, ticker: str) -> dict:
+        if not self.model or not self.tokenizer:
+            return {"error": "Sentiment model is not loaded.", "ticker": ticker}
+
+        try:
+            if not ticker or not ticker.isupper():
                 raise ValueError("Invalid ticker format: should be uppercase")
+
+            stock = yf.Ticker(ticker)
+            headlines_data = stock.news
+            print(f"DEBUG: yfinance returned {len(headlines_data)} news items for {ticker}")
             
-            #probability of each of the market situations
+            if not headlines_data:
+                return self.format_output(ticker, {"positive": 0.33, "neutral": 0.34, "negative": 0.33}, 
+                                          "neutral", 0.5, "No recent news found for ticker.")
 
-            weights = random.choice([
-                {"positive": 0.60, "neutral": 0.25, "negative": 0.15},  # prices expected to rise
-                {"positive": 0.30, "neutral": 0.50, "negative": 0.20},  # no mood
-                {"positive": 0.15, "neutral": 0.35, "negative": 0.50},  # prices expected to fall
-            ])
+            headlines = []
+            
+            for i, item in enumerate(headlines_data[:15]):
+                title = item.get('content', {}).get('title')
+                
+                print(f"DEBUG: Processing item {i} for {ticker}: {title}")
+                
+                if title:
+                    headlines.append(title)
+                    
+            if not headlines:
+                return self.format_output(ticker, {"positive": 0.33, "neutral": 0.34, "negative": 0.33}, 
+                                        "neutral", 0.5, "No recent news headlines found for ticker.")
 
-            #mock headlines seen in financial news
-            headlines = [
-                f"{ticker.upper()} shares rise amid market optimism",
-                f"Analysts comment on {ticker.upper()} performance",
-                f"Investors react negatively to {ticker.upper()} news",
-            ]
+            inputs = self.tokenizer(headlines, padding=True, truncation=True, return_tensors='pt', max_length=512)
+            with torch.no_grad():
+                outputs = self.model(**inputs)
+            
+            probs = torch.nn.functional.softmax(outputs.logits, dim=-1)
+            
+            mean_probs = probs.mean(dim=0).numpy()
+            
+            agg_weights = {
+                "positive": float(mean_probs[0]),
+                "negative": float(mean_probs[1]),
+                "neutral": float(mean_probs[2])
+            }
+            
+            total = sum(agg_weights.values())
+            agg_weights = {k: v/total for k, v in agg_weights.items()}
 
-            # dummy sentiment & description values
-            sentiment = max(weights, key=weights.get)
+            sentiment = max(agg_weights, key=agg_weights.get)
+            confidence = round(agg_weights[sentiment], 2)
+            
             description_map = {
-                "positive": f"Strong bullish sentiment driven by positive earnings report and new product announcements. Market analysts are optimistic about {ticker}'s growth prospects.",
-                "neutral": f"Mixed or unclear signals surrounding {ticker}. Analysts are taking a wait-and-see approach.",
-                "negative": f"Bearish sentiment as {ticker} faces headwinds and disappointing performance reports. Investors remain cautious.",
+                "positive": f"Strong bullish sentiment detected for {ticker}. Recent news headlines are broadly positive, focusing on growth, earnings beats, or positive analyst ratings.",
+                "neutral": f"Mixed or neutral sentiment for {ticker}. News flow appears balanced or lacks significant market-moving events, leading to a wait-and-see outlook.",
+                "negative": f"Bearish sentiment detected for {ticker}. Recent headlines may be focused on poor earnings, regulatory challenges, or analyst downgrades.",
             }
             description = description_map[sentiment]
 
-            #fake confidence check, how sure we are about the sentiment 
-            confidence = round(max(weights.values()) + random.uniform(0.0, 0.1), 2)
+            return self.format_output(ticker, agg_weights, sentiment, confidence, description)
 
-            last_updated = datetime.now(timezone.utc).isoformat()
-
-            #json like output
-            # return {
-            #     "ticker": ticker.upper(),
-            #     "aggregate": weights,
-            #     "headlines": headlines,
-            #     "confidence": confidence
-            # }
-            return {
-                    "status": "success",
-                    "data": [
-                        {
-                            "ticker": ticker,
-                            "sentiment": sentiment,
-                            "confidence": confidence,
-                            "description": description,
-                            "lastUpdated": last_updated
-                        }
-                    ]
-            }
         except ValueError as e:
-            # handle invalid input errors
-            return {"error": str(e), "ticker": ticker}
-
+            return {"status": "error", "message": str(e), "ticker": ticker}
         except Exception as e:
-            # catch-all for unexpected errors
-            return {"error": f"Unexpected error: {e}", "ticker": ticker}
-        
+            return {"status": "error","message": f"Unexpected error: {e}", "ticker": ticker}
 
+    def format_output(self, ticker, weights, sentiment, confidence, description):
+        return {
+            "status": "success",
+            "data": [
+                {
+                    "ticker": ticker,
+                    "sentiment": sentiment,
+                    "confidence": confidence,
+                    "aggregate_scores": weights,
+                    "description": description,
+                    "lastUpdated": datetime.now(timezone.utc).isoformat()
+                }
+            ]
+        }
 
 if __name__ == "__main__":
-    print(SentimentAnalyzer.analyze_sentiment("AAPL"))
+    
+    analyzer = SentimentAnalyzer()
+    
+    tickers_to_analyze = ["AAPL", "TSLA", "MRK", "TTWO"]
+    
+    folder_name = datetime.now().strftime("%Y-%m-%d_sentiments")
 
-"""
-Example of the output: 
-{'ticker': 'AAPL', 'aggregate': {'positive': 0.3, 'neutral': 0.5, 'negative': 0.2}, 'headlines': ['AAPL shares rise amid market optimism', 'Analysts comment on AAPL performance', 'Investors react negatively to AAPL news'], 'confidence': 0.58}"""
+    try:
+        os.makedirs(folder_name, exist_ok=True)
+        print(f"DEBUG: Using directory '{folder_name}' for results.")
+    except Exception as e:
+        print(f"Could not create directory '{folder_name}'. Error: {e}")
+        exit()
+
+    for ticker in tickers_to_analyze:
+        print(f"\n--- Analyzing {ticker} ---")
+        sentiment_data = analyzer.analyze_sentiment(ticker)
+        
+        print(f"--- Results for {ticker} ---")
+        print(sentiment_data)
+        
+        filename = f"{ticker}_sentiment.json"
+        
+        full_path = os.path.join(folder_name, filename)
+        
+        try:
+            with open(full_path, 'w') as f:
+                json.dump(sentiment_data, f, indent=4)
+            print(f"Successfully saved results to {full_path}")
+        except Exception as e:
+            print(f"Error saving file to {full_path}: {e}")

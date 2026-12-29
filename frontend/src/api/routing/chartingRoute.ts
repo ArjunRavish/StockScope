@@ -26,7 +26,8 @@ export const getChartingWithIndicators = async (
   ticker: string
 ): Promise<ApiResponse<IndicatorDataPoint[]>> => {
   const response = await apiClient.get(`/charting/${ticker}/indicators`);
-  const data = response.data as ApiResponse<any[]>;
+  // This endpoint returns a plain list; errors come wrapped in { status, message }
+  const data = response.data;
   if (data.status === "error") {
     throw new Error(
       data.message || "Failed to fetch charting data with indicators"
@@ -35,12 +36,15 @@ export const getChartingWithIndicators = async (
 
   // Transform backend response to match frontend data structure
   // Convert ISO timestamp to chart date format and map indicator fields
-  const transformedData: IndicatorDataPoint[] = (data.data || []).map(
+  const transformedData: IndicatorDataPoint[] = (data as any[]).map(
     (item: any) => {
       // Parse ISO timestamp and convert to chart format (e.g., "Jan 1")
       const date = new Date(item.timestamp);
-      const month = date.toLocaleDateString("en-US", { month: "short" });
-      const day = date.getDate();
+      const month = date.toLocaleDateString("en-US", {
+        month: "short",
+        timeZone: "UTC",
+      });
+      const day = date.getUTCDate();
       const formattedDate = `${month} ${day}`;
 
       return {
@@ -61,7 +65,7 @@ export const getChartingWithIndicators = async (
   );
 
   return {
-    ...data,
+    status: "success",
     data: transformedData,
   };
 };

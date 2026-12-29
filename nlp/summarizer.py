@@ -1,10 +1,6 @@
 import yfinance as yf
-from transformers import AutoTokenizer, AutoModelForSequenceClassification
-import torch
-import google.generativeai as genai
 from dotenv import load_dotenv
 from datetime import datetime, timezone
-import numpy as np
 import json
 import os
 import time
@@ -17,6 +13,9 @@ class SentimentAnalyzer:
     def __init__(self):
         print("Loading Sentiment Model...")
         try:
+            # Imported here so the API can start, and its tests can run, without PyTorch.
+            from transformers import AutoTokenizer, AutoModelForSequenceClassification
+
             self.tokenizer = AutoTokenizer.from_pretrained(SENTIMENT_MODEL_NAME)
             self.model = AutoModelForSequenceClassification.from_pretrained(SENTIMENT_MODEL_NAME, use_safetensors=True)
             print("FinBERT model loaded successfully.")
@@ -30,6 +29,8 @@ class SentimentAnalyzer:
             return {"error": "Model not loaded"}
 
         try:
+            import torch
+
             stock = yf.Ticker(ticker)
             headlines_data = stock.news
             
@@ -104,6 +105,8 @@ class GeminiSummarizer:
     def __init__(self, api_key):
         if not api_key:
             raise ValueError("Gemini API Key is required.")
+        import google.generativeai as genai
+
         genai.configure(api_key=api_key)
         self.model = genai.GenerativeModel('gemini-2.5-flash')
 

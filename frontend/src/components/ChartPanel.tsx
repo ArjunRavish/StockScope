@@ -24,17 +24,6 @@ interface ChartPanelProps {
   isUsingDemoData?: boolean; // Optional: indicates if using demo/fallback data
 }
 
-const INDICATOR_COLORS = {
-  ema12: "#2196F3", // blue
-  ema26: "#FF9800", // orange
-  macd: "#9C27B0", // purple
-  signal: "#E91E63", // pink
-  rsi: "#FFC107", // amber
-  sma20: "#00BCD4", // cyan
-  upperBand: "#9E9E9E", // gray
-  lowerBand: "#9E9E9E", // gray
-};
-
 // Fallback data for testing/api not working
 const FALLBACK_DATA: PricePoint[] = [
   { date: "Oct 1", price: 178.25, volume: 45230000 },
@@ -349,6 +338,7 @@ function ChartAxes() {
     <>
       <XAxis dataKey="date" stroke="#888" tick={{ fill: "#888" }} />
       <YAxis
+        domain={["auto", "auto"]}
         stroke="#888"
         tick={{ fill: "#888" }}
         tickFormatter={(value) => `$${value}`}

@@ -2,6 +2,9 @@ import time
 from flask import Blueprint, jsonify, request
 from .watchlist import load_watchlist
 from ..fetchers import get_price_data
+from ..indicators.bollingerbands import calculate_bollinger_bands
+from ..indicators.macd import calculate_macd
+from ..indicators.rsi import calculate_rsi
 import threading
 
 # Stock list with pricing: loads persisted watchlist and enriches
@@ -36,7 +39,7 @@ def get_stock_list():
                 "ticker": stock["ticker"],
                 "name": stock["name"],
                 "price": round(latest_close, 2),
-                "change": round(latest_close - prev_close, 2),
+                "change": round((latest_close - prev_close) / prev_close * 100, 2),  # percent
                 "status": "active",
             })
             if len(out) >= limit:
@@ -49,17 +52,6 @@ def get_stock_list():
 
 _CACHE = {}
 _CACHE_TTL = 300
-
-def _update_cache_async(ticker):
-    """Refresh ticker data in the background."""
-    def task():
-        try:
-            data = get_price_data(ticker, "daily")
-            _CACHE[ticker] = {"ts": time.time(), "data": data}
-            print(f"[CACHE REFRESHED] {ticker}")
-        except Exception as e:
-            print(f"[CACHE ERROR] Failed to refresh {ticker}: {e}")
-    threading.Thread(target=task, daemon=True).start()
 
 def _update_cache_async(ticker):
     """Refresh ticker data in the background."""

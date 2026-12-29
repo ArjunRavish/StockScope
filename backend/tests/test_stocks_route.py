@@ -1,5 +1,6 @@
 from unittest.mock import patch
 import importlib
+import pytest
 
 
 def sample_series():
@@ -52,6 +53,7 @@ def test_stock_list_with_prices(client, monkeypatch):
         assert len(js["data"]) <= 2
         first = js["data"][0]
         assert {"ticker", "name", "price", "change", "status"} <= set(first.keys())
+        assert first["change"] == 10.53  # percent, from 95 to 105
 
 
 def test_stock_list_filter_query(client, monkeypatch):
@@ -156,3 +158,11 @@ def test_bollinger_bands_insufficient_data(client):
         # Should return empty list since period is 20 but only 5 days available
         assert js["data"] == []
 
+
+@pytest.mark.parametrize("route, field", [("macd", "macd"), ("rsi", "rsi")])
+def test_indicator_routes(client, route, field):
+    importlib.import_module("app.routes.stocks")._CACHE.clear()
+    with patch("app.routes.stocks.get_price_data", return_value=sample_series_extended()):
+        r = client.get(f"/api/v1/{route}?ticker=AAPL")
+    assert r.status_code == 200
+    assert field in r.get_json()["data"][-1]

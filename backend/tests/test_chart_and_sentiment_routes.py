@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import importlib
 
 
@@ -52,6 +52,43 @@ def test_chart_no_data(client):
     with patch("app.routes.chart.get_price_data", return_value={}):
         r = client.get("/api/v1/charting/AAPL")
         assert r.status_code == 404
+
+
+def test_chart_keeps_date_order_across_new_year(client):
+    day = {"1. open": "1", "2. high": "1", "3. low": "1", "4. close": "1", "5. volume": "1"}
+    series = {"2026-01-02": day, "2025-12-31": day, "2025-12-30": day}
+    with patch("app.routes.chart.get_price_data", return_value=series):
+        r = client.get("/api/v1/charting/AAPL")
+    assert [p["date"] for p in r.get_json()["data"]] == ["Dec 30", "Dec 31", "Jan 02"]
+
+
+def test_sentiment_returns_model_output(client):
+    summary_data = importlib.import_module("app.summary_data")
+    summary_data._CACHE.clear()
+    engine = Mock()
+    engine.analyze_sentiment.return_value = {
+        "sentiment": "positive",
+        "confidence": 0.8,
+        "weights": {"positive": 0.8, "neutral": 0.15, "negative": 0.05},
+        "description": "Based on 10 recent headlines.",
+    }
+    with patch("app.summary_data.get_sentiment_engine", return_value=engine):
+        first = client.get("/api/v1/sentiment/aapl")
+        client.get("/api/v1/sentiment/AAPL")
+    assert first.status_code == 200
+    item = first.get_json()["data"][0]
+    assert (item["ticker"], item["sentiment"], item["confidence"]) == ("AAPL", "positive", 0.8)
+    assert engine.analyze_sentiment.call_count == 1  # second request came from the cache
+
+
+def test_sentiment_model_unavailable(client):
+    importlib.import_module("app.summary_data")._CACHE.clear()
+    engine = Mock()
+    engine.analyze_sentiment.return_value = {"error": "Model not loaded"}
+    with patch("app.summary_data.get_sentiment_engine", return_value=engine):
+        r = client.get("/api/v1/sentiment/AAPL")
+    assert r.status_code == 503
+    assert r.get_json()["message"] == "Model not loaded"
 
 
 def test_sentiment_invalid_len(client):

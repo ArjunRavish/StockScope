@@ -1,3 +1,9 @@
+import sys
+from pathlib import Path
+
+# summary_data imports the nlp package, which sits next to backend/ in the repository
+sys.path.append(str(Path(__file__).resolve().parents[2]))
+
 from flask import Flask, jsonify
 from werkzeug.exceptions import BadRequest, NotFound, InternalServerError
 from flask_cors import CORS
